@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深海潜艇探索</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <div id="main-menu" class="screen">
+            <h1>深海潜艇探索</h1>
+            <p class="subtitle">ABYSS SUBMARINE EXPLORER</p>
+            <div class="menu-buttons">
+                <button onclick="game.newExpedition()" class="btn-primary">开始新探险</button>
+                <button onclick="game.loadSave()" class="btn-secondary" id="load-btn">继续存档</button>
+                <button onclick="game.showHelp()" class="btn-secondary">游戏说明</button>
+            </div>
+            <div id="help-panel" class="hidden">
+                <h3>游戏说明</h3>
+                <div class="help-content">
+                    <p><strong>目标：</strong>驾驶潜艇潜入深海，采集样本，安全返航获取科研收益。</p>
+                    <p><strong>资源：</strong></p>
+                    <ul>
+                        <li>🫧 氧气 - 持续消耗，归零则全员窒息</li>
+                        <li>🔋 电量 - 设备运行所需，动力核心</li>
+                        <li>🔊 噪声 - 航行与扫描产生，过高会引怪</li>
+                        <li>💨 压力 - 深度越深压力越大，损伤船体</li>
+                    </ul>
+                    <p><strong>操作：</strong></p>
+                    <ul>
+                        <li>方向键/WASD - 航行</li>
+                        <li>空格 - 声呐扫描</li>
+                        <li>E - 采集样本</li>
+                        <li>R - 维修设备</li>
+                        <li>H - 返航确认</li>
+                    </ul>
+                    <p><strong>危险：</strong>暗流会偏移航线、噪声吸引深海生物、设备可能损坏、返航途中风险更高。</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-screen" class="screen hidden">
+            <div id="status-bar">
+                <div class="resource-group">
+                    <div class="resource">
+                        <span class="res-icon">🫧</span>
+                        <div class="res-bar"><div id="oxygen-bar" class="res-fill oxygen"></div></div>
+                        <span id="oxygen-val" class="res-val">100</span>
+                    </div>
+                    <div class="resource">
+                        <span class="res-icon">🔋</span>
+                        <div class="res-bar"><div id="power-bar" class="res-fill power"></div></div>
+                        <span id="power-val" class="res-val">100</span>
+                    </div>
+                    <div class="resource">
+                        <span class="res-icon">🔊</span>
+                        <div class="res-bar"><div id="noise-bar" class="res-fill noise"></div></div>
+                        <span id="noise-val" class="res-val">0</span>
+                    </div>
+                    <div class="resource">
+                        <span class="res-icon">💨</span>
+                        <div class="res-bar"><div id="pressure-bar" class="res-fill pressure"></div></div>
+                        <span id="pressure-val" class="res-val">0</span>
+                    </div>
+                </div>
+                <div class="info-group">
+                    <div class="info-item">
+                        <span class="info-label">深度</span>
+                        <span id="depth-val" class="info-value">0m</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">坐标</span>
+                        <span id="pos-val" class="info-value">(0,0)</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">船体</span>
+                        <span id="hull-val" class="info-value">100%</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">样本</span>
+                        <span id="sample-val" class="info-value">0/10</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="main-area">
+                <div id="sonar-panel">
+                    <div class="panel-title">声呐探测</div>
+                    <canvas id="sonar-canvas" width="500" height="500"></canvas>
+                    <div id="sonar-legend">
+                        <span class="legend-item"><span class="legend-dot sub"></span>潜艇</span>
+                        <span class="legend-item"><span class="legend-dot sample"></span>样本</span>
+                        <span class="legend-item"><span class="legend-dot current"></span>暗流</span>
+                        <span class="legend-item"><span class="legend-dot creature"></span>生物</span>
+                        <span class="legend-item"><span class="legend-dot base"></span>基地</span>
+                    </div>
+                </div>
+
+                <div id="control-panel">
+                    <div class="panel-title">控制面板</div>
+                    
+                    <div class="control-section">
+                        <div class="section-title">航行控制</div>
+                        <div class="dpad">
+                            <button onclick="game.move(0,-1)" class="dpad-btn up">↑</button>
+                            <button onclick="game.move(-1,0)" class="dpad-btn left">←</button>
+                            <button onclick="game.move(0,1)" class="dpad-btn down">↓</button>
+                            <button onclick="game.move(1,0)" class="dpad-btn right">→</button>
+                        </div>
+                        <div class="travel-info">
+                            <span>单次航行消耗: 氧气-3 电量-2 噪声+5</span>
+                        </div>
+                    </div>
+
+                    <div class="control-section">
+                        <div class="section-title">设备操作</div>
+                        <div class="action-buttons">
+                            <button onclick="game.scan()" class="action-btn scan-btn" id="scan-btn">
+                                <span class="btn-icon">📡</span>
+                                <span class="btn-label">声呐扫描</span>
+                                <span class="btn-cost">电-10 噪+15</span>
+                            </button>
+                            <button onclick="game.sample()" class="action-btn sample-btn" id="sample-btn">
+                                <span class="btn-icon">🧪</span>
+                                <span class="btn-label">采集样本</span>
+                                <span class="btn-cost">氧-5 电-5</span>
+                            </button>
+                            <button onclick="game.repair()" class="action-btn repair-btn" id="repair-btn">
+                                <span class="btn-icon">🔧</span>
+                                <span class="btn-label">维修船体</span>
+                                <span class="btn-cost">电-15 噪+10</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="control-section">
+                        <div class="section-title">任务操作</div>
+                        <div class="action-buttons">
+                            <button onclick="game.confirmReturn()" class="action-btn return-btn">
+                                <span class="btn-icon">🏠</span>
+                                <span class="btn-label">返航</span>
+                                <span class="btn-cost">风险计算中</span>
+                            </button>
+                            <button onclick="game.saveGame()" class="action-btn save-btn">
+                                <span class="btn-icon">💾</span>
+                                <span class="btn-label">保存存档</span>
+                            </button>
+                            <button onclick="game.backToMenu()" class="action-btn menu-btn">
+                                <span class="btn-icon">📋</span>
+                                <span class="btn-label">主菜单</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="control-section">
+                        <div class="section-title">设备状态</div>
+                        <div id="equipment-status" class="equipment-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="log-panel">
+                <div class="panel-title">航行日志</div>
+                <div id="log-content"></div>
+            </div>
+        </div>
+
+        <div id="modal-overlay" class="hidden">
+            <div id="modal-box">
+                <h2 id="modal-title">提示</h2>
+                <div id="modal-content"></div>
+                <div id="modal-buttons"></div>
+            </div>
+        </div>
+
+        <div id="result-screen" class="screen hidden">
+            <h1 id="result-title">探险结束</h1>
+            <div id="result-content"></div>
+            <div class="result-buttons">
+                <button onclick="game.backToMenu()" class="btn-primary">返回主菜单</button>
+                <button onclick="game.newExpedition()" class="btn-secondary">再次探险</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
